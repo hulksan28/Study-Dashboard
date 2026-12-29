@@ -17,6 +17,7 @@
       theme: 'ase',
       hero: 'network',
       unit: 'Lecture',
+      board: 'Lecture pipeline',
       loop: ['gather context', 'take action', 'verify results', 'repeat'],
       mistakeTypes: ['Concept', 'Comparison', 'Application'],
       // Same storage keys as the default stages, worded for the roadmap's "exam-ready" test.

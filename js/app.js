@@ -16,8 +16,10 @@
   const today = () => L.dayKey(new Date());
   const subject = () => state.subjects.find((s) => s.id === state.current);
   // Theme, hero and wording come from the subject's data file; subjects you add get defaults.
-  const lookOf = (s) => ({ theme: '', hero: 'network', unit: 'Chapter', stages: L.STAGES, loop: ['learn', 'recall', 'check', 'repeat'],
+  const lookOf = (s) => ({ theme: '', hero: 'network', unit: 'Chapter', board: 'Chapter pipeline', stages: L.STAGES, loop: ['learn', 'recall', 'check', 'repeat'],
     mistakeTypes: ['Concept', 'Algebra', 'Reasoning'], ...seeds.find((x) => x.id === s.id)?.look });
+  const HERO_NAMES = { sphere: 'Bloch sphere', network: 'Agent network', pruned: 'Neural network' };
+  const numberOf = (c, i) => c.label ?? String(i + 1); // some courses number lectures 1a, 1b, ...
   const hours = (min) => (min >= 60 ? `${(min / 60).toFixed(1)} h` : `${Math.round(min)} min`);
 
   // `data-fill` lets Fx.settle animate from the value last shown for this meter.
@@ -38,7 +40,12 @@
       return `<p class="ket">|you⟩ = ${amp(1 - score)} |0⟩ + ${amp(score)} |1⟩</p>
         <p class="muted small">|0⟩ is where you started, |1⟩ is exam ready. Every stage you finish tips the arrow further down. Drag to turn the sphere, or click it to measure your state.</p>`;
     }
-    return `<p class="loop">${look.loop.map((w, i) => `<span style="--i:${i}">${esc(w)}</span>`).join(' → ')}</p>
+    const loop = `<p class="loop">${look.loop.map((w, i) => `<span style="--i:${i}">${esc(w)}</span>`).join(' → ')}</p>`;
+    if (look.hero === 'pruned') {
+      return `${loop}
+        <p class="muted small">Each column is a ${look.unit.toLowerCase()} and each neuron a subtopic. Every stage you finish prunes connections you no longer need, so the signal runs faster. Click a column to open it.</p>`;
+    }
+    return `${loop}
       <p class="muted small">You are the orchestrator, and each numbered agent is a ${look.unit.toLowerCase()}. Its ring closes as you finish stages. Click one to open it, or drag to turn the network.</p>`;
   };
 
@@ -72,7 +79,7 @@
           <p class="huge s${Fx.step(stats.score)}"><span data-count="${Math.round(stats.score * 100)}">${Math.round(stats.score * 100)}</span><small>%</small></p>
           ${heroText(look, stats.score)}
         </div>
-        <canvas id="hero" role="img" aria-label="${look.hero === 'sphere' ? 'Bloch sphere' : 'Agent network'} showing ${pct(stats.score)} overall progress"></canvas>
+        <canvas id="hero" role="img" aria-label="${HERO_NAMES[look.hero]} showing ${pct(stats.score)} overall progress"></canvas>
       </section>
       <section class="tiles">
         ${tile('Mastered', `${stats.mastered}<span class="of">/${stats.total}</span>`, 'all 4 stages done')}
@@ -81,11 +88,11 @@
       </section>
       <section class="grid wide">
         <div class="card">
-          <h2>${look.unit} ${look.hero === 'sphere' ? 'circuit' : 'pipeline'}</h2>
+          <h2>${esc(look.board)}</h2>
           ${s.chapters.map((c, i) => {
             const st = L.statsFor(c.topics, state.progress);
             return `<button class="wire" style="--row:${i}" data-action="openChapter" data-id="${esc(c.id)}">
-              <span>${i + 1}. ${esc(c.title)}</span><span class="num">${pct(st.score)}</span>${circuit(c, c.id === upNext)}</button>`;
+              <span>${esc(numberOf(c, i))}. ${esc(c.title)}</span><span class="num">${pct(st.score)}</span>${circuit(c, c.id === upNext)}</button>`;
           }).join('') || '<p class="muted">No chapters yet. Add them under Manage.</p>'}
         </div>
         <div class="stack">
@@ -121,7 +128,7 @@
         const visible = c.topics.filter(show);
         if (filter !== 'all' && !visible.length) return '';
         return `<details class="card ${st.total && st.mastered === st.total ? 'complete' : ''}" style="--i:${i}" data-chapter="${esc(c.id)}" ${openChapters.has(c.id) ? 'open' : ''}>
-          <summary><span>${i + 1}. ${esc(c.title)}</span>${meter(st.score, c.title)}<span class="num">${st.mastered}/${st.total}</span></summary>
+          <summary><span>${esc(numberOf(c, i))}. ${esc(c.title)}</span>${meter(st.score, c.title)}<span class="num">${st.mastered}/${st.total}</span></summary>
           ${c.ability ? `<p class="able"><b>Be able to:</b> ${esc(c.ability)}</p>` : ''}
           ${visible.map((t) => {
             const p = state.progress[t.id] || {};
@@ -263,7 +270,7 @@
     if ($('#hero')) {
       Fx.showHero($('#hero'), look.hero, {
         score: L.statsFor(L.allTopics(s), state.progress).score,
-        chapters: s.chapters.map((c) => ({ id: c.id, title: c.title, score: L.statsFor(c.topics, state.progress).score })),
+        chapters: s.chapters.map((c, i) => ({ id: c.id, label: numberOf(c, i), title: c.title, stages: c.topics.map((t) => L.stagesDone(state.progress[t.id])), score: L.statsFor(c.topics, state.progress).score })),
         onPick: (id) => { actions.openChapter(id); commit(); },
       });
     }

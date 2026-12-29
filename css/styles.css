@@ -1,6 +1,7 @@
 /* One palette per subject. --r1 to --r4 colour the four stages of progress, cool to warm;
  * --accent is the finished colour. Default and IQC: superconducting blue heating to gold.
- * ASE: deep-sea teal warming to coral. */
+ * ASE: deep-sea teal warming to coral.
+ * REAI: runs the other way, from power-hungry red down to efficient green. */
 :root {
   --page: #e6eafa; --surface: #fbfcff; --ink: #14183a; --muted: #535a82;
   --line: rgba(30, 40, 110, .15); --cold: #3f5fd6; --track: #d3daf2; --warn: #d2413a;
@@ -21,6 +22,13 @@
   --line: rgba(0, 85, 80, .17); --cold: #0c7f83; --track: #c4e2de; --warn: #a8308a;
   --r1: #0c7f83; --r2: #16834f; --r3: #7f7000; --r4: #c2411f;
 }
+:root[data-theme=reai] {
+  --display: "Chakra Petch", Bahnschrift, "Segoe UI", system-ui, sans-serif;
+  --radius: 10px;
+  --page: #fbe9e3; --surface: #fffaf8; --ink: #35131a; --muted: #7a4a4e;
+  --line: rgba(140, 40, 40, .17); --cold: #c0443b; --track: #f2d6ce; --warn: #7a3fc0;
+  --r1: #c0443b; --r2: #ad5800; --r3: #7a6800; --r4: #1a763c;
+}
 @media (prefers-color-scheme: dark) {
   :root {
     --page: #0c1030; --surface: #161b45; --ink: #f1f3ff; --muted: #aab2dc;
@@ -34,6 +42,12 @@
     --line: rgba(110, 230, 215, .2); --cold: #4fd3d6; --track: #17505a; --warn: #f58ae0;
     --r1: #4fd3d6; --r2: #6fe3a0; --r3: #eedb62; --r4: #ff9270;
     --on-accent: #2b0d05;
+  }
+  :root[data-theme=reai] {
+    --page: #210d14; --surface: #351822; --ink: #fff2ee; --muted: #d9aeb0;
+    --line: rgba(255, 150, 140, .2); --cold: #ff7f73; --track: #572a35; --warn: #c9a2ff;
+    --r1: #ff7f73; --r2: #ffac52; --r3: #f4e25f; --r4: #83efa0;
+    --on-accent: #06240f;
   }
 }
 .s0, .s1 { --c: var(--r1); }
@@ -96,8 +110,11 @@ header .toolbar { margin: 0; }
 /* ---------- layout ---------- */
 .card { --mx: -400px; --my: -400px; background: radial-gradient(260px circle at var(--mx) var(--my), color-mix(in srgb, var(--cold) 15%, transparent), transparent) var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; margin-bottom: 14px; min-width: 0; }
 /* IQC: a hairline of the progress colours along the top edge. */
-:root:not([data-theme=ase]) .card:not(details) { border-top: 0; border-image: none; box-shadow: inset 0 1px 0 var(--line); position: relative; }
-:root:not([data-theme=ase]) .card:not(details)::before { content: ""; position: absolute; inset: 0 var(--radius) auto; height: 2px; background: linear-gradient(90deg, transparent, var(--r1), var(--r2), var(--r3), var(--r4), transparent); }
+:root:not([data-theme=ase], [data-theme=reai]) .card:not(details) { border-top: 0; border-image: none; box-shadow: inset 0 1px 0 var(--line); position: relative; }
+:root:not([data-theme=ase], [data-theme=reai]) .card:not(details)::before { content: ""; position: absolute; inset: 0 var(--radius) auto; height: 2px; background: linear-gradient(90deg, transparent, var(--r1), var(--r2), var(--r3), var(--r4), transparent); }
+/* REAI: contact pins along the top edge, like a chip package. */
+[data-theme=reai] .card:not(details) { position: relative; margin-top: 5px; }
+[data-theme=reai] .card:not(details)::before { content: ""; position: absolute; inset: -6px 18px auto; height: 5px; background: repeating-linear-gradient(90deg, var(--cold) 0 6px, transparent 6px 14px); opacity: .75; }
 /* ASE: bracketed corners, like a selected region in an editor. */
 [data-theme=ase] .card { position: relative; }
 [data-theme=ase] .card::before { --l: var(--accent); content: ""; position: absolute; inset: -1px; pointer-events: none; border-radius: inherit;
@@ -110,6 +127,10 @@ header .toolbar { margin: 0; }
 .stack { min-width: 0; }
 @media (min-width: 960px) { .grid.wide { grid-template-columns: 1.35fr 1fr; } }
 
+/* Chakra Petch runs small next to the other display fonts. */
+[data-theme=reai] :is(h2, summary) { font-size: 17px; }
+[data-theme=reai] .hero .loop { font-size: 17px; }
+[data-theme=reai] .tile .big { font-size: 34px; }
 /* Martian Mono is wide by default; its narrow cut suits headings. */
 [data-theme=ase] :is(h1, h2, summary, .loop, .big, .huge, .clock) { font-stretch: 75%; }
 
@@ -141,6 +162,7 @@ main > p { width: fit-content; }
 .gate { position: relative; flex: 0 1 30px; height: 26px; min-width: 5px; border: 1.5px solid var(--cold); border-radius: 5px; background: linear-gradient(var(--c), var(--c)) bottom / 100% calc(var(--f) * 100%) no-repeat var(--surface); transition: transform .25s var(--ease); }
 .gate.s1, .gate.s2, .gate.s3, .gate.s4 { border-color: var(--c); }
 .gate.s4 { box-shadow: 0 0 10px color-mix(in srgb, var(--c) 45%, transparent); }
+[data-theme=reai] .gate { border-radius: 3px; flex-basis: 20px; }
 [data-theme=ase] .gate { border-radius: 50%; flex-basis: 26px; }
 .gate.flagged::after { content: ""; position: absolute; top: -4px; right: -4px; width: 9px; height: 9px; border-radius: 50%; background: var(--warn); border: 1.5px solid var(--surface); }
 .wire:hover .gate { transform: translateY(-3px); transition-delay: calc(var(--i) * 22ms); }

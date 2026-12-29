@@ -18,7 +18,8 @@
     }
     return colors;
   }
-  const step = (score) => Math.ceil(score * 4 - 1e-9); // 0..4, same steps as the CSS .s0-.s4 classes
+  // 0..4, same steps as the CSS .s0-.s4 classes. Step 4, the finished colour, is only for 100%.
+  const step = (score) => (score >= 1 ? 4 : Math.min(3, Math.ceil(score * 4 - 1e-9)));
 
   /* ---------- hero: shared 3D stage ---------- */
   const hero = { canvas: null, kind: 'sphere', data: null, yaw: 0.5, last: 0, looping: false, drag: null, mouse: null };
@@ -244,7 +245,7 @@
         g.fillStyle = c.ink;
         g.globalAlpha = 0.65 + 0.35 * Math.max(0, n.depth);
         g.font = `600 ${Math.round(r * 0.95)}px ${c.font}`;
-        g.fillText(n.i + 1, n.x, n.y + 1);
+        g.fillText(n.ch.label, n.x, n.y + 1);
       };
       nodes.sort((a, b) => a.depth - b.depth);
       nodes.filter((n) => n.depth <= 0).forEach(node);
@@ -260,7 +261,142 @@
     },
   };
 
-  const KINDS = { sphere: sphereKind, network: networkKind };
+  /* ---------- hero: pruned network ----------
+   * Columns are lectures, neurons are subtopics. Progress prunes connections,
+   * and the leaner network runs its forward pass faster. */
+  const chip = { edges: [], shape: '', shown: 0, wave: 0 };
+  const KEEP_AT_END = 0.14; // share of connections left at 100%
+
+  function wire(columns) {
+    const shape = columns.map((c) => c.stages.length).join();
+    if (shape === chip.shape) return;
+    chip.shape = shape;
+    chip.edges = columns.slice(1).map((col, k) => {
+      const list = [];
+      for (let a = 0; a < columns[k].stages.length; a++) {
+        for (let b = 0; b < col.stages.length; b++) {
+          const noise = Math.sin((k + 1) * 127.1 + a * 311.7 + b * 74.7) * 43758.5453;
+          list.push({ a, b, importance: noise - Math.floor(noise) }); // fixed, so pruning never flickers
+        }
+      }
+      return list;
+    });
+  }
+  const columnX = (i, count, size) => (count > 1 ? (i / (count - 1) - 0.5) * size * 0.76 : 0);
+  function neuronY(j, count, size) {
+    return (j - (count - 1) / 2) * Math.min(size * 0.05, (size * 0.62) / Math.max(1, count - 1));
+  }
+  function columnAt(size) {
+    if (!hero.mouse) return -1;
+    const count = hero.data.chapters.length;
+    const x = hero.mouse.x - size / 2;
+    let best = -1, near = size * 0.08;
+    for (let i = 0; i < count; i++) {
+      const d = Math.abs(columnX(i, count, size) - x);
+      if (d < near) { near = d; best = i; }
+    }
+    return best;
+  }
+
+  const prunedKind = {
+    tilt: 0,
+    advance(dt) {
+      chip.shown += (hero.data.score - chip.shown) * (1 - Math.exp(-dt * 2.4));
+      chip.wave += dt * (1.7 + chip.shown * 5);
+      if (chip.wave > hero.data.chapters.length + 1) chip.wave = -1;
+    },
+    settle() { chip.shown = hero.data.score; chip.wave = -9; },
+    click() {
+      const hit = hero.data.chapters[columnAt(hero.canvas.clientWidth)];
+      if (hit) hero.data.onPick(hit.id);
+    },
+    draw(g, size, c) {
+      const columns = hero.data.chapters;
+      wire(columns);
+      const over = columnAt(size);
+      hero.canvas.style.cursor = over >= 0 ? 'pointer' : 'default';
+
+      // The chip it runs on.
+      const half = size * 0.46;
+      g.fillStyle = c.surface;
+      g.globalAlpha = 0.75;
+      g.beginPath(); g.roundRect(-half, -half, half * 2, half * 2, 14); g.fill();
+      g.strokeStyle = g.fillStyle = c.cold;
+      g.globalAlpha = 0.7;
+      g.lineWidth = 1.5;
+      g.stroke();
+      for (let i = 0; i < 14; i++) {
+        const t = -half + 24 + (i * (half * 2 - 48)) / 13;
+        for (const side of [-half - 7, half + 1]) {
+          g.fillRect(t - 2, side, 4, 6);
+          g.fillRect(side, t - 2, 6, 4);
+        }
+      }
+
+      if (over >= 0) {
+        g.globalAlpha = 0.16;
+        g.beginPath(); g.roundRect(columnX(over, columns.length, size) - size * 0.045, -half + 8, size * 0.09, half * 2 - 16, 8); g.fill();
+      }
+
+      const cut = chip.shown * (1 - KEEP_AT_END);
+      const at = (i, j) => [columnX(i, columns.length, size), neuronY(j, columns[i].stages.length, size)];
+      chip.edges.forEach((list, k) => {
+        const t = chip.wave - k; // 0..1 while the signal crosses this gap
+        const live = t > 0 && t < 1;
+        const path = new Path2D(), fading = new Path2D();
+        let dots = 0;
+        for (const e of list) {
+          if (e.importance < cut) continue;
+          const [x1, y1] = at(k, e.a), [x2, y2] = at(k + 1, e.b);
+          const target = e.importance < cut + 0.05 ? fading : path;
+          target.moveTo(x1, y1);
+          target.lineTo(x2, y2);
+          if (live && e.importance > 0.8 && dots++ < 26) {
+            g.fillStyle = c.accent;
+            g.globalAlpha = Math.sin(t * Math.PI);
+            g.beginPath(); g.arc(x1 + (x2 - x1) * t, y1 + (y2 - y1) * t, 2.2, 0, TAU); g.fill();
+          }
+        }
+        g.strokeStyle = c.cold;
+        g.lineWidth = 0.7 + chip.shown * 0.7; // survivors carry more
+        g.globalAlpha = 0.16 + chip.shown * 0.3 + (live ? 0.12 : 0);
+        g.stroke(path);
+        if (cut > 0) {
+          g.strokeStyle = c.ramp[2];
+          g.globalAlpha = 0.3;
+          g.stroke(fading); // next in line to be pruned
+        }
+      });
+
+      const radius = size * 0.0145;
+      columns.forEach((col, i) => {
+        const glow = Math.exp(-(((chip.wave - i) / 0.4) ** 2));
+        col.stages.forEach((done, j) => {
+          const [x, y] = at(i, j);
+          g.globalAlpha = 1;
+          g.shadowColor = c.accent;
+          g.shadowBlur = glow > 0.1 ? glow * 16 : 0;
+          g.fillStyle = c.ramp[done];
+          g.beginPath(); g.arc(x, y, radius * (1 + glow * 0.45), 0, TAU); g.fill();
+          g.shadowBlur = 0;
+          g.strokeStyle = done ? c.surface : c.cold;
+          g.lineWidth = 1;
+          g.stroke();
+        });
+        g.globalAlpha = over === i ? 1 : 0.75;
+        g.fillStyle = c.ink;
+        g.font = `600 ${Math.round(size * 0.036)}px ${c.font}`;
+        g.fillText(col.label, columnX(i, columns.length, size), -size * 0.395);
+      });
+
+      g.globalAlpha = 0.95;
+      g.font = `600 ${Math.round(size * 0.034)}px ${c.font}`;
+      const kept = Math.round((1 - cut) * 100);
+      g.fillText(over >= 0 ? columns[over].title : `${kept}% of connections left`, 0, size * 0.405, size * 0.84);
+    },
+  };
+
+  const KINDS = { sphere: sphereKind, network: networkKind, pruned: prunedKind };
 
   function heroFrame(now) {
     if (!hero.canvas.isConnected || calm()) { hero.looping = false; return; }
@@ -343,8 +479,10 @@
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, w, h);
     const c = palette();
-    // Agents pass messages along grid lines, so there the wavefront is a diamond.
-    const grid = document.documentElement.dataset.theme === 'ase';
+    // The wavefront's shape follows the subject: agents pass messages along grid lines
+    // (diamond), convolution windows are square, quantum waves are round.
+    const reach = { ase: (x, y) => Math.abs(x) + Math.abs(y), reai: (x, y) => Math.max(Math.abs(x), Math.abs(y)) }[
+      document.documentElement.dataset.theme] || Math.hypot;
     const quiet = new Path2D();
     const zones = quietZones();
     for (let y = GAP / 2; y < h; y += GAP) {
@@ -355,7 +493,7 @@
         for (const wave of field.waves) {
           const age = (now - wave.start) / 1000;
           const dx = x - wave.x, dy = y - wave.y;
-          const off = (grid ? Math.abs(dx) + Math.abs(dy) : Math.hypot(dx, dy)) - SPEED * age;
+          const off = reach(dx, dy) - SPEED * age;
           if (age < 0 || Math.abs(off) > WIDTH * 2.2) continue;
           amp += wave.power * Math.exp(-age * 1.5 - (off / WIDTH) ** 2) * Math.cos(off * WAVENUMBER);
         }

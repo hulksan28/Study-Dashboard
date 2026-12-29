@@ -13,7 +13,7 @@
     code: 'IQC',
     name: 'Quantum Computation',
     examDate: '',
-    look: { theme: 'iqc', hero: 'sphere' },
+    look: { theme: 'iqc', hero: 'sphere', board: 'Chapter circuit' },
     chapters: [
       chapter(1, 'Linear Algebra',
         'Compute bras, inner products, norms, distances and basis expansions; test orthogonality and normalization; use linearity to evaluate a map; apply Tr(AB)=Tr(BA).',

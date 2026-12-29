@@ -4,6 +4,7 @@ const L = require('../js/logic.js');
 const Store = require('../js/store.js');
 const iqc = require('../js/data/iqc.js');
 const ase = require('../js/data/ase.js');
+const reai = require('../js/data/reai.js');
 
 test('IQC seed has 9 chapters, unique ids and a 10-day plan', () => {
   const ids = L.allTopics(iqc).map((t) => t.id);
@@ -12,12 +13,19 @@ test('IQC seed has 9 chapters, unique ids and a 10-day plan', () => {
   assert.strictEqual(iqc.plan.length, 10);
 });
 
-test('ASE seed is complete and shares no ids with IQC', () => {
+test('REAI seed is complete and keeps the course numbering', () => {
+  assert.deepStrictEqual(reai.chapters.map((c) => c.label), ['0', '1a', '1b', '1c', '2', '3', '4', 'X']);
+  assert.strictEqual(reai.plan.length, 10);
+  assert.strictEqual(reai.readiness.length, 32);
+  assert.deepStrictEqual(reai.look.stages.map((s) => s.key), L.STAGES.map((s) => s.key));
+});
+
+test('ASE seed is complete and no subjects share ids', () => {
   assert.strictEqual(ase.chapters.length, 10); // 9 lectures + cross-lecture revision
   assert.strictEqual(ase.plan.length, 10);
   assert.strictEqual(ase.readiness.length, 24);
   assert.deepStrictEqual(ase.look.stages.map((s) => s.key), L.STAGES.map((s) => s.key));
-  const ids = [iqc, ase].flatMap(L.allTopics).map((t) => t.id);
+  const ids = [iqc, ase, reai].flatMap(L.allTopics).map((t) => t.id);
   assert.strictEqual(new Set(ids).size, ids.length);
 });
 

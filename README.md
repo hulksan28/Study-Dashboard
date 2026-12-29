@@ -1,7 +1,8 @@
 # Study Dashboard
 
-Tracks exam preparation by subject, chapter and subtopic. Ships with IQC (Quantum Computation)
-and ASE (Agentic Software Engineering), taken from the two roadmap PDFs in this folder.
+Tracks exam preparation by subject, chapter and subtopic. Ships with IQC (Quantum Computation),
+ASE (Agentic Software Engineering) and REAI (Resource-Efficient AI), taken from the roadmap PDFs in
+this folder.
 
 Each subject is one file in `js/data/`; its `look` block sets the theme, hero visual and stage names.
 
@@ -13,7 +14,7 @@ you are online; offline, the page uses fonts already on your computer.
 ## Features
 
 - Four stages per subtopic (Understand, Derive, Solve, Explain) and a "needs review" flag
-- A hero visual per subject (Bloch sphere, agent network), and a circuit view with one gate per subtopic
+- A hero visual per subject (Bloch sphere, agent network, pruned neural network), and a circuit view with one gate per subtopic
 - Overall and per-chapter progress, exam countdown with required daily pace
 - "Study next" queue (ordering rule in `js/priority.js`)
 - 10-day plan and exam-readiness checklist
